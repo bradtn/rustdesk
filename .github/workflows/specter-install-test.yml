@@ -1,0 +1,30 @@
+name: Specter install test
+on:
+  push:
+    branches: [install-test]
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - name: Download
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/bradtn/rustdesk/releases/download/specter/SpecterSupport-Windows.exe -OutFile $env:RUNNER_TEMP\SpecterSupport-Windows.exe
+      - name: Silent install
+        shell: pwsh
+        run: |
+          $p = Start-Process "$env:RUNNER_TEMP\SpecterSupport-Windows.exe" -ArgumentList '--silent-install' -PassThru
+          Start-Sleep 90
+          Get-Process | Where-Object { $_.Name -match 'specter|rustdesk' } | Format-Table Name,Id,Path -AutoSize | Out-String -Width 300
+      - name: Inspect
+        if: always()
+        shell: pwsh
+        run: |
+          "== Program Files"; Get-ChildItem 'C:\Program Files' | Where-Object Name -match 'specter|rustdesk' | ForEach-Object { $_.FullName; Get-ChildItem $_.FullName | Select-Object Name,Length | Format-Table | Out-String -Width 300 }
+          "== service"; sc.exe query SpecterSupport
+          "== uninstall key"; reg query "HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\SpecterSupport" 2>&1
+          "== extracted temp dirs"; Get-ChildItem $env:TEMP, "$env:LOCALAPPDATA\Temp", 'C:\Windows\Temp' -Directory -ErrorAction SilentlyContinue | Where-Object Name -match 'specter|rustdesk' | ForEach-Object { $_.FullName; Get-ChildItem $_.FullName -Recurse -Depth 1 -Include *.exe,*.bat,*.cmd | Select-Object FullName,Length | Format-Table | Out-String -Width 300 }
+          "== logs"
+          $dirs = @("$env:APPDATA\SpecterSupport\log", 'C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\SpecterSupport\log', 'C:\Windows\System32\config\systemprofile\AppData\Roaming\SpecterSupport\log')
+          foreach ($d in $dirs) { if (Test-Path $d) { Get-ChildItem $d -Recurse -File | ForEach-Object { "---- $($_.FullName)"; Get-Content $_.FullName -Tail 120 } } }
+          "== any bat in temp"; Get-ChildItem $env:TEMP -Recurse -Include *.bat -ErrorAction SilentlyContinue | ForEach-Object { "---- $($_.FullName)"; Get-Content $_.FullName }
