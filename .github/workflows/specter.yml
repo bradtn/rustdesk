@@ -1,0 +1,14 @@
+name: Specter client build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/specter-build.yml
+    secrets: inherit
+    with:
+      upload-artifact: true
+      upload-tag: "specter"
